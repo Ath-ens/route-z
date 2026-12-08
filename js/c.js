@@ -118,9 +118,9 @@ function renderGarage(){
  $('wallet').textContent=save.money+' $';
  let sh='';STAGES.forEach((s,i)=>{const lock=i>save.stage;sh+=`<button class="stg ${i===selStage?'sel':''}" data-s="${i}" ${lock?'disabled':''}>${lock?'🔒 ':''}${i+1}. ${s.name}<small>${s.goal} m · record ${save.best[i]||0} m</small></button>`;});
  $('stages').innerHTML=sh;
- let ch='';for(const v of CARS){const own=save.cars.includes(v.id),sel=save.car===v.id;
-  ch+=`<div class="card ${sel?'sel':''}"><canvas data-car="${v.id}"></canvas><div class="t">${v.name}</div><div class="d">${v.desc}</div>
-  <button class="buy ${sel?'cur':''}" data-car="${v.id}" ${sel||(!own&&save.money<v.price)?'disabled':''}>${sel?'✓ AU VOLANT':own?'CHOISIR':v.price+' $'}</button></div>`;}
+ let ch='';for(const v of CARS){const own=owns(v),sel=save.car===v.id;
+  ch+=`<div class="card ${sel?'sel':''}"><canvas data-car="${v.id}" ${own?'':'style="filter:brightness(.12)"'}></canvas><div class="t">${own?v.name:'??? '+v.name}</div><div class="d">${v.desc}</div>
+  <button class="buy ${sel?'cur':''}" data-car="${v.id}" ${sel||!own?'disabled':''}>${sel?'✓ AU VOLANT':own?'CHOISIR':'🔒 Termine '+v.unlock+' route'+(v.unlock>1?'s':'')}</button></div>`;}
  $('cars').innerHTML=ch;
  let gh='';for(const u of UPG){const lv=save.lv[u.id],max=lv>=u.costs.length,c=max?0:u.costs[lv];
   gh+=`<div class="card"><div class="t">${u.name}</div><div class="d">${u.desc}</div><div class="pips">${u.costs.map((_,i)=>`<i class="${i<lv?'f':''}"></i>`).join('')}</div>
@@ -130,7 +130,7 @@ function renderGarage(){
 }
 $('stages').addEventListener('click',e=>{const b=e.target.closest('.stg');if(!b||b.disabled)return;selStage=+b.dataset.s;renderGarage();});
 $('cars').addEventListener('click',e=>{const b=e.target.closest('.buy');if(!b||b.disabled)return;const v=CARS.find(x=>x.id===b.dataset.car);
- if(!save.cars.includes(v.id)){if(save.money<v.price)return;save.money-=v.price;save.cars.push(v.id);}
+ if(!owns(v))return;
  save.car=v.id;persist();renderGarage();});
 $('grid').addEventListener('click',e=>{const b=e.target.closest('.buy');if(!b||b.disabled)return;const u=UPG.find(x=>x.id===b.dataset.u),lv=save.lv[u.id],c=u.costs[lv];
  if(save.money>=c){save.money-=c;save.lv[u.id]++;persist();renderGarage();}});
@@ -141,8 +141,9 @@ $('garBtn').onclick=()=>{if(state==='play'&&!game.over){$('garBtn').classList.ad
 $('quit').onclick=()=>{if(state==='play'&&!game.over)endRun(false,'Abandon');};
 
 // ---------- versions ----------
-const VERSION='0.6';
+const VERSION='0.7';
 const CHANGELOG=[
+ {v:'0.7',d:'8 déc. 2026',items:['Véhicules débloqués en terminant des routes (Buggy : 1 route, Bus : 2 routes, Monster truck : 4 routes)','Lampadaires et arbres du fond posés sur le sol, ils ne flottent plus pendant les sauts','Le décor du fond suit un peu la caméra en hauteur (effet de profondeur)','Sol texturé (cailloux, terre), décor au bord de la route : épaves, barils en feu, pneus, cônes, panneaux, clôtures, troncs','Véhicules plus détaillés : passages de roue, reflets, pare-chocs chromés, rétroviseurs, jantes','Zombies plus grands, avec des mains']},
  {v:'0.6',d:'8 déc. 2026',items:['Musique plus fluide : nappe d\'accords douce qui enchaîne les accords sans à-coups','Basse plus légère et liée, fini les « boum boum »','Musique du menu calme : basse douce, arpège léger, sans batterie lourde']},
  {v:'0.5',d:'8 déc. 2026',items:['Musique remixée : synthés et basse moins forts, cymbales, mélodie et arpège plus présents','Aigus renforcés sur toute la musique','Décor de fond remonté : montagnes, maisons, forêts et immeubles bien visibles']},
  {v:'0.4',d:'8 déc. 2026',items:['Écran Nouveautés avec le numéro de version','2 nouvelles routes : Forêt en feu et Autoroute finale (5 au total)','4 véhicules : Pick-up, Buggy, Bus scolaire, Monster truck','Transition rideau de garage + « C\'est parti ! » au départ','Pencher la voiture beaucoup plus fluide','Zombies coureurs, caisses en bois cassables, sang sur la carrosserie','Graphismes : rayons de soleil, poteaux et câbles, pluie, braises, cendres, premier plan']},
