@@ -10,12 +10,12 @@ function audioInit(){
  const comp=AC.createDynamicsCompressor();comp.threshold.value=-12;comp.ratio.value=3;comp.attack.value=0.01;comp.release.value=0.2;
  mGain=AC.createGain();mGain.gain.value=muted?0:0.9;comp.connect(mGain);mGain.connect(AC.destination);
  musFilt=AC.createBiquadFilter();musFilt.type='lowpass';musFilt.frequency.value=musicMode==='play'?16000:1100;
- musBus=AC.createGain();musBus.gain.value=0.5;musBus.connect(musFilt);musFilt.connect(comp);
+ musBus=AC.createGain();musBus.gain.value=0.5;const shelf=AC.createBiquadFilter();shelf.type='highshelf';shelf.frequency.value=4500;shelf.gain.value=5;musBus.connect(shelf);shelf.connect(musFilt);musFilt.connect(comp);
  sfxBus=AC.createGain();sfxBus.gain.value=0.8;sfxBus.connect(comp);
  noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
  // shared instrument buses (one distortion each, not one per note)
- bassIn=distBus(650,0.55,30);chordIn=distBus(2600,0.32,60);
- leadIn=AC.createGain();const lf=AC.createBiquadFilter();lf.type='lowpass';lf.frequency.value=3400;const dl=AC.createDelay(1),fb=AC.createGain(),wet=AC.createGain();
+ bassIn=distBus(650,0.42,30);chordIn=distBus(2200,0.16,45);
+ leadIn=AC.createGain();const lf=AC.createBiquadFilter();lf.type='lowpass';lf.frequency.value=7000;const dl=AC.createDelay(1),fb=AC.createGain(),wet=AC.createGain();
  dl.delayTime.value=60/152*0.75;fb.gain.value=0.32;wet.gain.value=0.3;leadIn.connect(lf);lf.connect(musBus);lf.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(musBus);
  engOsc=AC.createOscillator();engOsc.type='sawtooth';engOsc.frequency.value=40;const ef=AC.createBiquadFilter();ef.type='lowpass';ef.frequency.value=480;
  engGain=AC.createGain();engGain.gain.value=0;engOsc.connect(ef);ef.connect(engGain);engGain.connect(sfxBus);engOsc.start();
@@ -30,8 +30,8 @@ function env(g,t,a,peak,dec){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialR
 function noise(t,type,freq,peak,dec,out){const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;const g=AC.createGain();env(g,t,0.002,peak,dec);s.connect(f);f.connect(g);g.connect(out||musBus);s.start(t,Math.random()*0.5);s.stop(t+dec+0.05);}
 function kick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(170,t);o.frequency.exponentialRampToValueAtTime(42,t+0.11);env(g,t,0.002,1,0.26);o.connect(g);g.connect(musBus);o.start(t);o.stop(t+0.32);noise(t,'highpass',3000,0.12,0.012);}
 function snare(t,v){v=v||1;noise(t,'highpass',1400,0.6*v,0.17);noise(t,'bandpass',4500,0.25*v,0.08);const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(160,t+0.06);env(g,t,0.002,0.4*v,0.08);o.connect(g);g.connect(musBus);o.start(t);o.stop(t+0.12);}
-function hat(t,open,v){noise(t,'highpass',8000,(open?0.14:0.08)*(v||1),open?0.2:0.03);}
-function crash(t){noise(t,'highpass',4500,0.28,1.4);}
+function hat(t,open,v){noise(t,'highpass',7000,(open?0.22:0.14)*(v||1),open?0.22:0.04);}
+function crash(t){noise(t,'highpass',4500,0.4,1.6);}
 function tom(t,f){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*0.6,t+0.2);env(g,t,0.002,0.6,0.22);o.connect(g);g.connect(musBus);o.start(t);o.stop(t+0.28);}
 function note(t,freqs,dur,type,peak,out,det){const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+0.008);g.gain.setValueAtTime(peak,t+dur*0.75);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);g.connect(out);
  for(const fr of freqs)for(const dt of det){const o=AC.createOscillator();o.type=type;o.frequency.value=fr;o.detune.value=dt;o.connect(g);o.start(t);o.stop(t+dur+0.05);}}
@@ -55,10 +55,10 @@ function playStep(s,t){
  }
  if(isB&&play){hat(t,st%4===2,st%2?0.6:1);}else if(st%2===0)hat(t,st===14);
  if((isB?BASS_B:BASS_A)[st]==='x'){const oct=isB&&st%4===2?12:0;note(t,[F(root+oct+(ri===3&&st===15?7:0))],SIX*(isB?1.7:0.85),'sawtooth',0.5,bassIn,[-5,5]);}
- if(st===0)note(t,[F(root+12),F(root+19),F(root+24)],SIX*(isB?7.5:15),'sawtooth',play?0.3:0.2,chordIn,[-7,7]);
- if(st===8&&(play||isB))note(t,[F(root+12),F(root+19),F(root+24)],SIX*(isB?7.5:1.5),'sawtooth',play?0.28:0.18,chordIn,[-7,7]);
- if(play&&(sec===1||sec===3)){const n=(isB?LEAD_B:LEAD_A)[ri][st];if(n!=null)note(t,[E4(n)],SIX*2.6,'square',0.075,leadIn,[0,8]);}
- if(play&&sec===3){const arp=[0,7,12,15,12,7,0,7][st%8];note(t,[E4(root+arp+12)],SIX*0.8,'triangle',0.04,leadIn,[0]);}
+ if(st===0)note(t,[F(root+12),F(root+19),F(root+24)],SIX*(isB?7.5:15),'sawtooth',play?0.22:0.15,chordIn,[-7,7]);
+ if(st===8&&(play||isB))note(t,[F(root+12),F(root+19),F(root+24)],SIX*(isB?7.5:1.5),'sawtooth',play?0.2:0.13,chordIn,[-7,7]);
+ if(play&&(sec===1||sec===3)){const n=(isB?LEAD_B:LEAD_A)[ri][st];if(n!=null)note(t,[E4(n)],SIX*2.6,'square',0.11,leadIn,[0,8]);}
+ if(play&&sec===3){const arp=[0,7,12,15,12,7,0,7][st%8];note(t,[E4(root+arp+12)],SIX*0.8,'triangle',0.08,leadIn,[0]);}
 }
 function sfxHit(fat){if(!AC)return;const t=AC.currentTime;noise(t,'lowpass',1300,fat?0.9:0.6,0.2,sfxBus);const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(40,t+0.18);env(g,t,0.002,0.8,0.2);o.connect(g);g.connect(sfxBus);o.start(t);o.stop(t+0.25);}
 function audioFrame(sp){if(!AC)return;const t=AC.currentTime,on=state==='play'&&game&&!game.over;
@@ -132,8 +132,9 @@ $('garBtn').onclick=()=>{if(state==='play'&&!game.over){$('garBtn').classList.ad
 $('quit').onclick=()=>{if(state==='play'&&!game.over)endRun(false,'Abandon');};
 
 // ---------- versions ----------
-const VERSION='0.4';
+const VERSION='0.5';
 const CHANGELOG=[
+ {v:'0.5',d:'8 déc. 2026',items:['Musique remixée : synthés et basse moins forts, cymbales, mélodie et arpège plus présents','Aigus renforcés sur toute la musique','Décor de fond remonté : montagnes, maisons, forêts et immeubles bien visibles']},
  {v:'0.4',d:'8 déc. 2026',items:['Écran Nouveautés avec le numéro de version','2 nouvelles routes : Forêt en feu et Autoroute finale (5 au total)','4 véhicules : Pick-up, Buggy, Bus scolaire, Monster truck','Transition rideau de garage + « C\'est parti ! » au départ','Pencher la voiture beaucoup plus fluide','Zombies coureurs, caisses en bois cassables, sang sur la carrosserie','Graphismes : rayons de soleil, poteaux et câbles, pluie, braises, cendres, premier plan']},
  {v:'0.3',d:'8 déc. 2026',items:['Bouton « Retour au garage » quand tu es bloqué ou en panne','Zoom du téléphone bloqué','Musique : bug corrigé, morceau plus long avec refrain, écho, arpège et roulement de toms']},
  {v:'0.2',d:'8 déc. 2026',items:['Nouveaux graphismes : étoiles, soleil rétro, montagnes, brume','Musique d\'action et bruitages (moteur, nitro, impacts)','Bouton pour couper le son']},
