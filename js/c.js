@@ -14,7 +14,7 @@ function audioInit(){
  sfxBus=AC.createGain();sfxBus.gain.value=0.8;sfxBus.connect(comp);
  noiseBuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
  // shared instrument buses (one distortion each, not one per note)
- bassIn=distBus(650,0.42,30);chordIn=distBus(2200,0.16,45);
+ bassIn=distBus(420,0.55,2);chordIn=distBus(1900,0.6,1.5);
  leadIn=AC.createGain();const lf=AC.createBiquadFilter();lf.type='lowpass';lf.frequency.value=7000;const dl=AC.createDelay(1),fb=AC.createGain(),wet=AC.createGain();
  dl.delayTime.value=60/152*0.75;fb.gain.value=0.32;wet.gain.value=0.3;leadIn.connect(lf);lf.connect(musBus);lf.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(musBus);
  engOsc=AC.createOscillator();engOsc.type='sawtooth';engOsc.frequency.value=40;const ef=AC.createBiquadFilter();ef.type='lowpass';ef.frequency.value=480;
@@ -41,24 +41,33 @@ const ROOTS_A=[0,-4,-2,-5],ROOTS_B=[3,-2,-4,-5];
 const BASS_A='x.xx.xx.x.xx.x.x',BASS_B='x.x.x.x.x.x.x.x.';
 const KICK_A=[0,3,6,8,11,14],KICK_B=[0,2,6,8,10,14];
 const LEAD_A=[[0,,,3,,,7,,10,,7,,5,,3,],[8,,,7,,,3,,0,,,,3,,5,],[7,,,5,,,2,,5,,7,,10,,12,],[11,,,,7,,,,6,,,,-1,,,]];
+const PADS_A=[[12,15,19],[12,15,20],[14,17,22],[14,19,23]],PADS_B=[[15,19,22],[14,17,22],[12,15,20],[14,19,23]];
+function pad(t,ns,dur,peak){const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(peak,t+0.35);g.gain.setValueAtTime(peak,t+dur);g.gain.linearRampToValueAtTime(0.0001,t+dur+0.9);g.connect(chordIn);
+ for(const n of ns)for(const [ty,dt] of [['sawtooth',-8],['triangle',7]]){const o=AC.createOscillator();o.type=ty;o.frequency.value=F(n);o.detune.value=dt;o.connect(g);o.start(t);o.stop(t+dur+1);}}
 const LEAD_B=[[15,,,,14,,12,,10,,,,12,,14,],[12,,,,10,,8,,7,,,,8,,10,],[8,,,,10,,12,,14,,,,12,,10,],[11,,,,,,7,,6,,7,,11,,14,]];
 function sched(){if(!AC||AC.state!=='running')return;if(nextT<AC.currentTime-0.05)nextT=AC.currentTime+0.05;let n=0;while(nextT<AC.currentTime+0.12&&n<8){playStep(step,nextT);nextT+=SIX;step=(step+1)%512;n++;}}
 function playStep(s,t){
  const bar=Math.floor(s/16),st=s%16,sec=Math.floor(bar/8),b8=bar%8,ri=bar%4,isB=sec>=2,play=musicMode==='play';
- const root=(isB?ROOTS_B:ROOTS_A)[ri];
- if(st===0&&b8===0&&play)crash(t);
- if((isB?KICK_B:KICK_A).includes(st))kick(t);
+ const root=(isB?ROOTS_B:ROOTS_A)[ri],chord=(isB?PADS_B:PADS_A)[ri];
+ // smooth pad: one long chord per bar, slow attack and release so chords melt into each other
+ if(st===0)pad(t,chord,SIX*15,play?0.07:0.06);
  if(play){
+  if(st===0&&b8===0)crash(t);
+  if((isB?KICK_B:KICK_A).includes(st))kick(t);
   const fill=sec===3&&b8===7&&st>=8;
   if(fill){tom(t,[220,220,180,180,140,140,110,110][st-8]);if(st%2===1)snare(t,0.5);}
   else{if(st===4||st===12)snare(t);if(ri===3&&st>=13&&!isB)snare(t,0.6);}
+  if(isB)hat(t,st%4===2,st%2?0.6:1);else if(st%2===0)hat(t,st===14);
+  // legato eighth-note bass (soft, no heavy distortion)
+  if(st%2===0){const oct=(st===6||st===14)?12:0;note(t,[F(root+oct)],SIX*1.9,'sawtooth',0.32,bassIn,[-4,4]);}
+  if(sec===1||sec===3){const n=(isB?LEAD_B:LEAD_A)[ri][st];if(n!=null)note(t,[E4(n)],SIX*2.6,'square',0.11,leadIn,[0,8]);}
+  if(sec===3){const arp=[0,7,12,15,12,7,0,7][st%8];note(t,[E4(root+arp+12)],SIX*0.8,'triangle',0.08,leadIn,[0]);}
+ }else{
+  // menu: calm version, long bass notes, gentle arpeggio and soft hats
+  if(st===0)note(t,[F(root)],SIX*15,'triangle',0.45,bassIn,[0]);
+  if(st%2===0){const n=chord[(st/2)%3]+(st>=8?12:0);note(t,[F(n+12)],SIX*1.8,'triangle',0.05,leadIn,[0]);}
+  if(st%4===2)hat(t,false,0.5);
  }
- if(isB&&play){hat(t,st%4===2,st%2?0.6:1);}else if(st%2===0)hat(t,st===14);
- if((isB?BASS_B:BASS_A)[st]==='x'){const oct=isB&&st%4===2?12:0;note(t,[F(root+oct+(ri===3&&st===15?7:0))],SIX*(isB?1.7:0.85),'sawtooth',0.5,bassIn,[-5,5]);}
- if(st===0)note(t,[F(root+12),F(root+19),F(root+24)],SIX*(isB?7.5:15),'sawtooth',play?0.22:0.15,chordIn,[-7,7]);
- if(st===8&&(play||isB))note(t,[F(root+12),F(root+19),F(root+24)],SIX*(isB?7.5:1.5),'sawtooth',play?0.2:0.13,chordIn,[-7,7]);
- if(play&&(sec===1||sec===3)){const n=(isB?LEAD_B:LEAD_A)[ri][st];if(n!=null)note(t,[E4(n)],SIX*2.6,'square',0.11,leadIn,[0,8]);}
- if(play&&sec===3){const arp=[0,7,12,15,12,7,0,7][st%8];note(t,[E4(root+arp+12)],SIX*0.8,'triangle',0.08,leadIn,[0]);}
 }
 function sfxHit(fat){if(!AC)return;const t=AC.currentTime;noise(t,'lowpass',1300,fat?0.9:0.6,0.2,sfxBus);const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(40,t+0.18);env(g,t,0.002,0.8,0.2);o.connect(g);g.connect(sfxBus);o.start(t);o.stop(t+0.25);}
 function audioFrame(sp){if(!AC)return;const t=AC.currentTime,on=state==='play'&&game&&!game.over;
@@ -132,8 +141,9 @@ $('garBtn').onclick=()=>{if(state==='play'&&!game.over){$('garBtn').classList.ad
 $('quit').onclick=()=>{if(state==='play'&&!game.over)endRun(false,'Abandon');};
 
 // ---------- versions ----------
-const VERSION='0.5';
+const VERSION='0.6';
 const CHANGELOG=[
+ {v:'0.6',d:'8 déc. 2026',items:['Musique plus fluide : nappe d\'accords douce qui enchaîne les accords sans à-coups','Basse plus légère et liée, fini les « boum boum »','Musique du menu calme : basse douce, arpège léger, sans batterie lourde']},
  {v:'0.5',d:'8 déc. 2026',items:['Musique remixée : synthés et basse moins forts, cymbales, mélodie et arpège plus présents','Aigus renforcés sur toute la musique','Décor de fond remonté : montagnes, maisons, forêts et immeubles bien visibles']},
  {v:'0.4',d:'8 déc. 2026',items:['Écran Nouveautés avec le numéro de version','2 nouvelles routes : Forêt en feu et Autoroute finale (5 au total)','4 véhicules : Pick-up, Buggy, Bus scolaire, Monster truck','Transition rideau de garage + « C\'est parti ! » au départ','Pencher la voiture beaucoup plus fluide','Zombies coureurs, caisses en bois cassables, sang sur la carrosserie','Graphismes : rayons de soleil, poteaux et câbles, pluie, braises, cendres, premier plan']},
  {v:'0.3',d:'8 déc. 2026',items:['Bouton « Retour au garage » quand tu es bloqué ou en panne','Zoom du téléphone bloqué','Musique : bug corrigé, morceau plus long avec refrain, écho, arpège et roulement de toms']},
