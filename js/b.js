@@ -116,7 +116,7 @@ function drawBg(st){
  ctx.fillStyle='#fff';const SW=W*1.3;
  for(const s of STARS){ctx.globalAlpha=(1-s[1]/0.55)*(0.45+0.45*Math.sin(t*1.5+s[3]));const x=((s[0]*SW-cam.x*zoom*0.01)%SW+SW)%SW;ctx.fillRect(x,s[1]*H,s[2],s[2]);}
  ctx.globalAlpha=1;
- const sx=W*0.76,sy=H*0.3,sr=30+40*zoom;
+ const sx=W*0.76,sy=H*0.2,sr=30+40*zoom;
  // god rays
  ctx.save();ctx.globalCompositeOperation='lighter';
  for(let k=0;k<7;k++){const a=Math.PI*0.42+k*0.17+Math.sin(t*0.15+k*1.7)*0.04,Lr=Math.max(W,H)*1.3,wd=0.035+hash(k)*0.03;
@@ -134,9 +134,9 @@ function drawBg(st){
  for(let i=0;i<6;i++){const x=((hash(i+50)*CW-cam.x*zoom*0.04-t*8)%CW+CW)%CW-W*0.3,y=H*(0.06+hash(i+60)*0.3),s=(60+hash(i+70)*90)*zoom;
   ctx.beginPath();ctx.ellipse(x,y,s*1.6,s*0.3,0,0,7);ctx.ellipse(x+s*0.6,y-s*0.15,s,s*0.28,0,0,7);ctx.fill();}
  ctx.globalAlpha=1;
- ridge(mix(st.far,st.sky[2],0.35),0.04,0.56,110,0.0025,true);
- ridge(st.far,0.12,0.66,60,0.005,false);
- const par=0.3,sp=170,off=cam.x*par,i0=Math.floor(off/sp)-1,i1=i0+Math.ceil(W/zoom/sp)+3,base=H*0.76;
+ ridge(mix(st.far,st.sky[2],0.35),0.04,0.4,120,0.0025,true);
+ ridge(st.far,0.12,0.5,70,0.005,false);
+ const par=0.3,sp=170,off=cam.x*par,i0=Math.floor(off/sp)-1,i1=i0+Math.ceil(W/zoom/sp)+3,base=H*0.58;
  ctx.fillStyle=st.mid;ctx.fillRect(0,base,W,H-base);
  for(let i=i0;i<=i1;i++){
   const h=hash(i),x=(i*sp-off)*zoom,z=zoom;
@@ -170,8 +170,8 @@ function drawBg(st){
     for(let r=0;r<8;r++)for(let c=0;c<3;c++){const q=hash(i*31+r*7+c);if(q<0.12){ctx.fillStyle='rgba(220,230,140,'+(0.25+0.2*Math.sin(t*3+q*50))+')';ctx.fillRect(x+(8+c*18)*z,base-hh+(16+r*24)*z,8*z,10*z);}}}
   }
  }
- const fg=ctx.createLinearGradient(0,H*0.45,0,H*0.9);fg.addColorStop(0,st.sky[2]+'00');fg.addColorStop(1,st.sky[2]+'66');
- ctx.fillStyle=fg;ctx.fillRect(0,H*0.45,W,H*0.55);
+ const fg=ctx.createLinearGradient(0,H*0.3,0,H*0.7);fg.addColorStop(0,st.sky[2]+'00');fg.addColorStop(1,st.sky[2]+'55');
+ ctx.fillStyle=fg;ctx.fillRect(0,H*0.3,W,H*0.7);
 }
 function drawTree(x,base,h){ctx.strokeStyle=ctx.fillStyle;ctx.lineCap='round';ctx.lineWidth=6*zoom;ctx.beginPath();ctx.moveTo(x,base);ctx.lineTo(x,base-h);ctx.stroke();ctx.lineWidth=3*zoom;
  for(let k=0;k<4;k++){const y=base-h*(0.45+k*0.15),d=(k%2?1:-1)*h*(0.35-k*0.05);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+d,y-h*0.2);ctx.lineTo(x+d*1.2,y-h*0.32);ctx.stroke();}}
@@ -179,7 +179,7 @@ function drawCactus(x,base,h){ctx.strokeStyle=ctx.fillStyle;ctx.lineCap='round';
  ctx.beginPath();ctx.moveTo(x,base-h*0.5);ctx.lineTo(x-14*zoom,base-h*0.5);ctx.lineTo(x-14*zoom,base-h*0.8);ctx.moveTo(x,base-h*0.4);ctx.lineTo(x+14*zoom,base-h*0.4);ctx.lineTo(x+14*zoom,base-h*0.75);ctx.stroke();}
 // near layer: poles & wires, dead trees, rocks (parallax 0.6)
 function drawNear(st){
- const par=0.6,sp=300,off=cam.x*par,i0=Math.floor(off/sp)-1,i1=i0+Math.ceil(W/zoom/sp)+3,base=H*0.8,z=zoom,t=performance.now()/1000;
+ const par=0.6,sp=300,off=cam.x*par,i0=Math.floor(off/sp)-1,i1=i0+Math.ceil(W/zoom/sp)+3,base=H*0.64,z=zoom,t=performance.now()/1000;
  const col=mix(st.mid,'#000000',0.45);ctx.fillStyle=col;ctx.strokeStyle=col;
  if(st.deco==='house'||st.deco==='city'||st.deco==='highway'){
   let px=null;const top=base-180*z;
