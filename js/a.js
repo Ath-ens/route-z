@@ -16,10 +16,10 @@ const STAGES=[
  {name:'Autoroute finale',goal:3000,sky:['#0a0d1c','#2a2550','#c25a6a'],sun:'#ffd0e0',far:'#1d1a38',mid:'#100e22',ground:'#16141c',top:'#38363f',edge:'#8a86a0',zd:2.3,amp:1.85,seed:51,deco:'highway',road:true,amb:'rain',vig:'12,6,35'},
 ];
 const CARS=[
- {id:'pickup',name:'Pick-up rouillé',desc:'Le bon vieux tas de rouille. Équilibré.',price:0,R:15,WB:64,len:52,ch:16,hh:24,roof:32,strut:12,pow:1,vmax:1,fuel:1,grip:1,slow:1,tilt:1,col:['#f29455','#c4572a','#6e270d'],rim:['#e0e0e0','#6f6f6f'],nz:[-58,-38.5],light:[56,-21],sp:[-27,-10]},
- {id:'buggy',name:'Buggy des dunes',desc:'Léger et nerveux, accroche partout. Petit réservoir.',price:1500,R:17,WB:60,len:46,ch:14,hh:20,roof:34,strut:14,pow:1.15,vmax:1.12,fuel:0.8,grip:1.35,slow:1.3,tilt:1.3,col:['#ffe680','#e0b020','#6a5208'],rim:['#ffb070','#a04010'],nz:[-38,-45.5],light:[42,-17],sp:[-22,-10]},
- {id:'bus',name:'Bus scolaire',desc:'Énorme réservoir, écrase les hordes sans ralentir.',price:4000,R:16,WB:96,len:76,ch:30,hh:34,roof:46,strut:10,pow:0.95,vmax:0.95,fuel:1.7,grip:1,slow:0.35,tilt:0.7,col:['#ffe066','#f0a800','#7a5200'],rim:['#dddddd','#777777'],nz:[-70,-69.5],light:[69,-20],sp:[-56,-12]},
- {id:'monster',name:'Monster truck',desc:'Roues géantes, puissance folle. Passe partout.',price:9000,R:24,WB:76,len:58,ch:38,hh:28,roof:56,strut:34,pow:1.35,vmax:1.15,fuel:1.25,grip:1.45,slow:0.55,tilt:1.1,col:['#8fe6ff','#2a8ad0','#103a60'],rim:['#ff7070','#901010'],nz:[-58,-60.5],light:[56,-43],sp:[-27,-10]},
+ {id:'pickup',name:'Pick-up rouillé',desc:'Le bon vieux tas de rouille. Équilibré.',unlock:0,R:15,WB:64,len:52,ch:16,hh:24,roof:32,strut:12,pow:1,vmax:1,fuel:1,grip:1,slow:1,tilt:1,col:['#f29455','#c4572a','#6e270d'],rim:['#e0e0e0','#6f6f6f'],nz:[-58,-38.5],light:[56,-21],sp:[-27,-10]},
+ {id:'buggy',name:'Buggy des dunes',desc:'Léger et nerveux, accroche partout. Petit réservoir.',unlock:1,R:17,WB:60,len:46,ch:14,hh:20,roof:34,strut:14,pow:1.15,vmax:1.12,fuel:0.8,grip:1.35,slow:1.3,tilt:1.3,col:['#ffe680','#e0b020','#6a5208'],rim:['#ffb070','#a04010'],nz:[-38,-45.5],light:[42,-17],sp:[-22,-10]},
+ {id:'bus',name:'Bus scolaire',desc:'Énorme réservoir, écrase les hordes sans ralentir.',unlock:2,R:16,WB:96,len:76,ch:30,hh:34,roof:46,strut:10,pow:0.95,vmax:0.95,fuel:1.7,grip:1,slow:0.35,tilt:0.7,col:['#ffe066','#f0a800','#7a5200'],rim:['#dddddd','#777777'],nz:[-70,-69.5],light:[69,-20],sp:[-56,-12]},
+ {id:'monster',name:'Monster truck',desc:'Roues géantes, puissance folle. Passe partout.',unlock:4,R:24,WB:76,len:58,ch:38,hh:28,roof:56,strut:34,pow:1.35,vmax:1.15,fuel:1.25,grip:1.45,slow:0.55,tilt:1.1,col:['#8fe6ff','#2a8ad0','#103a60'],rim:['#ff7070','#901010'],nz:[-58,-60.5],light:[56,-43],sp:[-27,-10]},
 ];
 const UPG=[
  {id:'engine',name:'⚙️ Moteur',desc:'Accélération et vitesse max',costs:[120,300,650,1300,2600]},
@@ -39,6 +39,8 @@ try{const s=JSON.parse(localStorage.getItem('routez_v1'));if(s){save=Object.assi
  if(!Array.isArray(save.cars))save.cars=['pickup'];if(!CARS.find(c=>c.id===save.car))save.car='pickup';save.stage=Math.min(save.stage||0,STAGES.length-1);}}catch(e){}
 function persist(){try{localStorage.setItem('routez_v1',JSON.stringify(save))}catch(e){}}
 selStage=save.stage;
+function completed(){return save.done?STAGES.length:save.stage;}
+function owns(v){return save.cars.includes(v.id)||completed()>=v.unlock;}
 function veh(){return CARS.find(c=>c.id===save.car)||CARS[0];}
 function stats(){const l=save.lv,v=veh();return{v,power:(720+l.engine*190)*v.pow,vmax:(390+l.engine*80)*v.vmax,fuel:(9+l.fuel*5)*v.fuel,grip:(0.55+l.tires*0.12)*v.grip,slow:Math.max(0.02,(0.30-l.armor*0.05)*v.slow),nitro:l.nitro?1.2+l.nitro*0.9:0,nitroF:1700,tilt:v.tilt};}
 
@@ -47,7 +49,7 @@ function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a
 function hash(i){let x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)}
 
 // ---------- world ----------
-let ter=new Float32Array(10), zombies=[], parts=[], texts=[];
+let ter=new Float32Array(10), zombies=[], parts=[], texts=[], props=[];
 function genTerrain(si){
  const st=STAGES[si],rnd=mulberry(st.seed);
  const total=st.goal*PXM+START+3000, n=Math.ceil(total/SEG)+3;
@@ -69,17 +71,21 @@ function genTerrain(si){
  let cx=1300;
  while(true){cx+=700+rnd()*1300;if(cx>total-900)break;const nn=1+Math.floor(rnd()*3);
   for(let k=0;k<nn;k++){const c={x:cx+k*29,y:0,st:0,ty:'crate',fat:false,ph:0,sp:0,vx:0,vy:0,rot:0,rv:0,t:0};c.y=getH(c.x);zombies.push(c);}}
+ // scenery props on the roadside (no collision)
+ const kinds={house:['wreck','barrel','tires','cone','fence','sign'],mesa:['wreck','barrel','tires','sign','skull'],forest:['wreck','barrel','fence','log','log'],city:['wreck','barrel','tires','cone','sign'],highway:['wreck','wreck','cone','barrel','tires','sign']}[st.deco];
+ props=[];let qx=500;
+ while(true){qx+=240+rnd()*480;if(qx>total-300)break;props.push({x:qx,k:kinds[Math.floor(rnd()*kinds.length)],s:rnd(),f:rnd()<0.5});}
 }
 function getH(x){const f=x/SEG;if(f<=0)return ter[0];const i=f|0;if(i>=ter.length-1)return ter[ter.length-1];return ter[i]+(ter[i+1]-ter[i])*(f-i);}
 
 // ---------- game state ----------
-let state='title',game=null,car=null,S=null;const cam={x:0,y:0,sh:0};
+let state='title',game=null,car=null,S=null;const cam={x:0,y:0,y0:0,sh:0};
 function mkW(x){const y=getH(x)+R;return{x,y,px:x,py:y,g:false,nx:0,ny:1,rot:0}}
 function startRun(si){
  S=stats();R=S.v.R;WB=S.v.WB;genTerrain(si);parts=[];texts=[];
  car={A:mkW(START-WB/2),B:mkW(START+WB/2),roof:false};
  game={si,dist:0,kills:0,cash:0,fuel:S.fuel,nitro:S.nitro,out:0,flip:0,pd:0,pt:0,over:false,nitroOn:false,thr:0,tiltS:0,flash:0};
- cam.x=START-(W*0.95)/zoom;cam.y=getH(START)-(H*0.42)/zoom;lastCamX=cam.x;initAmb(STAGES[si]);
+ cam.x=START-(W*0.95)/zoom;cam.y=getH(START)-(H*0.42)/zoom;cam.y0=cam.y;lastCamX=cam.x;initAmb(STAGES[si]);
  $('nitroBar').style.opacity=S.nitro?1:0.3;
  show(null);$('hud').classList.remove('hidden');$('ctrl').classList.remove('hidden');$('garBtn').classList.add('hidden');
  state='play';setMusic('play');
